@@ -2,17 +2,29 @@ import time
 import json
 import logging
 import tkinter as tk
+import datetime
 
 ### global variables ###
+# Tkinter variables
 font = "Microsoft Yahei"
 font_size = 16
 root = tk.Tk()
 screen_width, screen_height = root.maxsize()
 label = tk.Label(root, font=(font, font_size), bg="black", fg="white")
+# logging variables
 logger = logging.getLogger("__name__")
 logging.basicConfig(
   level = logging.DEBUG,
   format = "[%(levelname)s] %(asctime)s: %(message)s")
+# Data variables
+timetable = []
+text = ""
+now = datetime.datetime.now()
+year, month, day = now.year, now.month, now.day
+def get_weekday():
+  weekdays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+  return weekdays[now.weekday()]
+weekday = get_weekday()
 
 def get_ordinal(n):
   if 11 <= abs(n) % 100 and abs(n) % 100 <= 13:
@@ -30,13 +42,27 @@ def get_settings_from_the_config_file():
     logging.error(f"Can't analyse config.json: {e}")
     exit(1)
   except FileNotFoundError:
-    logging.error("config.json doesn't exist")
+    logging.error("Can't open config.json")
     exit(1)
   logging.debug(f"data = {data}")
   font = data["font"] if "font" in data else font
   font_size = data["font-size"] if "font-size" in data else font_size
   logging.debug(f"font = {font}, font_size = {font_size}")
   label.config(font = (font, font_size))
+
+# 从 timetable.json 中读取课程表
+def get_timetable():
+  try:
+    with open("timetable.json", "r", encoding="utf-8") as f:
+      week_timetable = json.load(f)
+      timetable = week_timetable[weekday] if weekday in week_timetable else [{ "No Timetable" }]
+  except json.JSONDecodeError as e:
+    logging.error(f"Can't analyse timetable.json: {e}")
+    exit(1)
+  except FileNotFoundError:
+    logging.error("Can't open timetable.json")
+    exit(1)
+  logging.debug(f"timetable = {timetable}")
 
 # 进行初始配置
 def config():
@@ -64,13 +90,14 @@ def on_click(event):
 
 def update_text():
     current_time = time.strftime("%H:%M:%S")
-    label.config(text = u"English | 中文 | 日本語 " + current_time)
+    label.config(text = u"English | 中文 | 日本語" + " " + current_time)
     # 每 1000 毫秒（1秒）调用一次自己，实现自动刷新
     root.after(1000, update_text)
 
 def main():
 
   get_settings_from_the_config_file()
+  get_timetable()
   config()
 
   # 文字显示
