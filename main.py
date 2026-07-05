@@ -17,7 +17,7 @@ logging.basicConfig(
   level = logging.DEBUG,
   format = "[%(levelname)s] %(asctime)s: %(message)s")
 # Data variables
-timetable = []
+timetable = [{}]    # A list with today's timetable
 text = ""
 now = datetime.datetime.now()
 year, month, day = now.year, now.month, now.day
@@ -45,6 +45,7 @@ def get_settings_from_the_config_file():
     logging.error("Can't open config.json")
     exit(1)
   logging.debug(f"data = {data}")
+  global font, font_size
   font = data["font"] if "font" in data else font
   font_size = data["font-size"] if "font-size" in data else font_size
   logging.debug(f"font = {font}, font_size = {font_size}")
@@ -55,6 +56,7 @@ def get_timetable():
   try:
     with open("timetable.json", "r", encoding="utf-8") as f:
       week_timetable = json.load(f)
+      global timetable
       timetable = week_timetable[weekday] if weekday in week_timetable else [{ "No Timetable" }]
   except json.JSONDecodeError as e:
     logging.error(f"Can't analyse timetable.json: {e}")
@@ -88,9 +90,71 @@ def on_click(event):
   else:
     root.geometry(f"+{int((screen_width - root.winfo_width()) / 2)}+0")
 
+def last_time(cur, ed):
+  # 基本思路：将小时差转为秒数，分钟差转为秒数，再计算秒差，最后转为分钟和秒的形式
+  difference = 3600 * (ed[0] - cur[0]) + 60 * (ed[1] - cur[1]) - cur[2]
+  min = difference // 60
+  second = difference % 60
+  return str(min) + "min " + str(second) + "s"
+  """
+  18:39:40 ~ 19:20:00
+  40min 20s
+  1 * 3600 = 3600
+  -19 * 60 = -1140
+  3600 - 1140 - 40 = 2420
+  2440 // 60 = 40, 2420 % 60 = 20
+  """
+def text():
+  now = datetime.datetime.now()
+  hour, minute, second = now.hour, now.minute, now.second
+  i = 0
+  index = -1
+  # is_break = False
+  # 判断当前处在哪个课程之中
+  for dict in timetable:
+    # if is_break:
+    #   break
+    for key, value in dict.items():
+      # 分别存放当前课程开始时间和结束时间
+      st, ed = (value[0][0], value[0][1]), (value[1][0], value[1][1])
+      if hour == st[0]:
+        # 当前小时等于当前课程开始小时
+        if minute >= st[1]:
+          index = i
+          # is_break = True
+      elif st[0] <= hour and hour < ed[0]:
+        # 当前小时在当前课程开始小时与当前课程结束小时之间
+        index = i
+        # is_break = True
+      elif hour == ed[0]:
+        # 当前小时等于当前课程开始小时
+        if minute <= ed[1]:
+          index = i
+          # is_break = True
+
+    i += 1
+  # 开始生成字符串
+  i = 0
+  str = ""
+  for dict in timetable:
+    for key, value in dict.items():
+      st, ed = (value[0][0], value[0][1]), (value[1][0], value[1][1])
+      if i == index:
+        if i != 0:
+          str += " "
+        str += f"★{key} 余 " + last_time([hour, minute, second], [ed[0], ed[1], 0]) + "★";
+        # if i != len(timetable) - 1:
+        str += " |"
+      else:
+        str += f"{key}"
+        # if i != len(timetable) - 1:
+        str += "|"
+    i += 1
+  # logging.debug(f"It's the {get_ordinal(index)} class now")
+  return str
 def update_text():
     current_time = time.strftime("%H:%M:%S")
-    label.config(text = u"English | 中文 | 日本語" + " " + current_time)
+    label.config(text = text() + " " + str(month) + "月" + str(day) + "日 " + weekday + " " + current_time)
     # 每 1000 毫秒（1秒）调用一次自己，实现自动刷新
     root.after(1000, update_text)
 
