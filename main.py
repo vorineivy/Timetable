@@ -1,5 +1,7 @@
-import tkinter as tk
 import time
+import json
+import logging
+import tkinter as tk
 
 ### global variables ###
 font = "Microsoft Yahei"
@@ -7,10 +9,34 @@ font_size = 16
 root = tk.Tk()
 screen_width, screen_height = root.maxsize()
 label = tk.Label(root, font=(font, font_size), bg="black", fg="white")
+logger = logging.getLogger("__name__")
+logging.basicConfig(
+  level = logging.DEBUG,
+  format = "[%(levelname)s] %(asctime)s: %(message)s")
+
+def get_ordinal(n):
+  if 11 <= abs(n) % 100 and abs(n) % 100 <= 13:
+    return str(n) + "th"
+  suffixes = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"]
+  return str(n) + suffixes[abs(n) % 10]
 
 # 从 config.json 中读取配置信息
 def get_settings_from_the_config_file():
-  pass
+  data = {}
+  try:
+    with open("config.json", "r", encoding="utf-8") as f:
+      data = json.load(f)
+  except json.JSONDecodeError as e:
+    logging.error(f"Can't analyse config.json: {e}")
+    exit(1)
+  except FileNotFoundError:
+    logging.error("config.json doesn't exist")
+    exit(1)
+  logging.debug(f"data = {data}")
+  font = data["font"] if "font" in data else font
+  font_size = data["font-size"] if "font-size" in data else font_size
+  logging.debug(f"font = {font}, font_size = {font_size}")
+  label.config(font = (font, font_size))
 
 # 进行初始配置
 def config():
